@@ -467,3 +467,216 @@ fun MenuKeywordsDialog(
         }
     )
 }
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun AiCoHostSheet(
+    aiState: com.example.ai.AiHostUiState,
+    onAskHost: (String) -> Unit,
+    onSmartOrder: (viewerName: String, comment: String) -> Unit,
+    onClearState: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    var promptInput by remember { mutableStateOf("") }
+    var viewerName by remember { mutableStateOf("") }
+    var viewerComment by remember { mutableStateOf("") }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = SurfaceCardWarm,
+        contentColor = WarmCream
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 18.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Text(
+                text = "✨ AI စားပွဲထိုး & Live Co-Host (Gemini)",
+                color = GoldenVip,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Bold
+            )
+
+            // Quick Live Co-Host Prompts
+            Text(
+                text = "Live စကားပြော & Shoutout အကူအညီ",
+                color = MilkTeaAmber,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold
+            )
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                listOf(
+                    "📣 ကြိုဆိုစကား" to "TikTok Live ကြည့်နေသူတွေကို နွေးနွေးထွေးထွေး ကြိုဆိုပြီး Comment နဲ့ မုန့်မှာဖို့ ဖိတ်ခေါ်ပေးပါ။",
+                    "🎁 VIP ဖိတ်ခေါ်" to "Gift ပို့ရင် ရွှေရောင် VIP စားပွဲနဲ့ ကိတ်မုန့်ရမယ့်အကြောင်း ပျော်စရာစကားတစ်ခွန်း ရေးပေးပါ။",
+                    "🔥 Like နှိုးဆော်" to "Like Goal ပြည့်ဖို့ ပရိသတ်ကို စိတ်ဝင်စားစရာ အားပေးစကားပြောပေးပါ။"
+                ).forEach { (chipLabel, chipPrompt) ->
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(EspressoDark)
+                            .border(1.dp, MilkTeaAmber.copy(alpha = 0.5f), RoundedCornerShape(10.dp))
+                            .clickable { onAskHost(chipPrompt) }
+                            .padding(horizontal = 8.dp, vertical = 8.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = chipLabel,
+                            color = WarmCream,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+            }
+
+            OutlinedTextField(
+                value = promptInput,
+                onValueChange = { promptInput = it },
+                label = { Text("AI ကို မေးရန် (ဥပမာ- စနောက်စကားပြောပေးပါ)") },
+                singleLine = false,
+                maxLines = 2,
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            Button(
+                onClick = {
+                    if (promptInput.isNotBlank()) {
+                        onAskHost(promptInput)
+                    }
+                },
+                enabled = aiState !is com.example.ai.AiHostUiState.Loading && promptInput.isNotBlank(),
+                colors = ButtonDefaults.buttonColors(containerColor = MilkTeaAmber, contentColor = EspressoDark),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("✨ Gemini ဖြင့် စကားဖန်တီးမည်", fontWeight = FontWeight.Bold)
+            }
+
+            HorizontalDivider(color = Color.White.copy(alpha = 0.12f))
+
+            // Smart Order Interpretation -> Auto-seats viewer on stage
+            Text(
+                text = "Smart Order (Comment ကို Gemini ဖြင့် ဘာသာပြန်ပြီး စားပွဲချပေးမည်)",
+                color = MilkTeaAmber,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold
+            )
+
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = viewerName,
+                    onValueChange = { viewerName = it },
+                    label = { Text("Viewer နာမည်") },
+                    singleLine = true,
+                    modifier = Modifier.weight(0.42f)
+                )
+                OutlinedTextField(
+                    value = viewerComment,
+                    onValueChange = { viewerComment = it },
+                    label = { Text("Comment (ဥပမာ ချိုစိမ့်ပူပူ)") },
+                    singleLine = true,
+                    modifier = Modifier.weight(0.58f)
+                )
+            }
+
+            OutlinedButton(
+                onClick = {
+                    if (viewerComment.isNotBlank()) {
+                        onSmartOrder(viewerName.ifBlank { "Guest" }, viewerComment)
+                    }
+                },
+                enabled = aiState !is com.example.ai.AiHostUiState.Loading && viewerComment.isNotBlank(),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("🍽️ AI Smart Order & Serve", color = GoldenVip, fontWeight = FontWeight.Bold)
+            }
+
+            // Streaming / Result / Error Output Box
+            when (aiState) {
+                com.example.ai.AiHostUiState.Idle -> Unit
+                com.example.ai.AiHostUiState.Loading -> {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(EspressoDark)
+                            .padding(12.dp)
+                    ) {
+                        androidx.compose.material3.CircularProgressIndicator(
+                            modifier = Modifier.size(18.dp),
+                            color = GoldenVip,
+                            strokeWidth = 2.dp
+                        )
+                        Text("Gemini စဉ်းစားနေပါသည်...", color = MutedSepia, fontSize = 13.sp)
+                    }
+                }
+                is com.example.ai.AiHostUiState.Streaming -> {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(EspressoDark)
+                            .border(1.dp, MilkTeaAmber.copy(alpha = 0.6f), RoundedCornerShape(10.dp))
+                            .padding(12.dp)
+                    ) {
+                        Text(text = aiState.text, color = WarmCream, fontSize = 13.sp)
+                    }
+                }
+                is com.example.ai.AiHostUiState.Success -> {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(EspressoDark)
+                            .border(1.dp, GoldenVip.copy(alpha = 0.7f), RoundedCornerShape(10.dp))
+                            .padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        aiState.matchedDish?.let { dish ->
+                            Text(
+                                text = "🍽️ မှာယူမှု: ${dish.emoji} ${dish.burmeseName}",
+                                color = GoldenVip,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                        Text(text = aiState.text, color = WarmCream, fontSize = 13.sp)
+                        TextButton(onClick = onClearState, modifier = Modifier.align(Alignment.End)) {
+                            Text("Clear", color = MutedSepia, fontSize = 11.sp)
+                        }
+                    }
+                }
+                is com.example.ai.AiHostUiState.Error -> {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(Color(0xFF4A1818))
+                            .border(1.dp, Color(0xFFFF6B6B), RoundedCornerShape(10.dp))
+                            .padding(12.dp)
+                    ) {
+                        Text(
+                            text = "Error: ${aiState.message}",
+                            color = Color(0xFFFFCDD2),
+                            fontSize = 12.sp
+                        )
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(14.dp))
+        }
+    }
+}
+

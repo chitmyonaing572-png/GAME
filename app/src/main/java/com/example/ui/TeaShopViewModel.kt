@@ -2,9 +2,12 @@ package com.example.ui
 
 import android.app.Application
 import android.speech.tts.TextToSpeech
+import android.util.Log
 import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.ai.AiHostUiState
+import com.example.ai.TeaShopAiAssistant
 import com.example.data.TeaShopPreferences
 import com.example.model.DishType
 import com.example.model.FloatingReaction
@@ -19,7 +22,9 @@ import com.example.model.WaiterOrder
 import com.example.model.WaiterState
 import com.example.network.IncomingLiveEvent
 import com.example.network.TikTokLiveBridge
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -36,6 +41,7 @@ class TeaShopViewModel(application: Application) : AndroidViewModel(application)
 
     private val preferences = TeaShopPreferences(application)
     private val bridge = TikTokLiveBridge(viewModelScope)
+    private val aiAssistant = TeaShopAiAssistant()
 
     private val _uiState = MutableStateFlow(
         TeaShopUiState(
@@ -44,6 +50,9 @@ class TeaShopViewModel(application: Application) : AndroidViewModel(application)
         )
     )
     val uiState: StateFlow<TeaShopUiState> = _uiState.asStateFlow()
+
+    private val _aiUiState = MutableStateFlow<AiHostUiState>(AiHostUiState.Idle)
+    val aiUiState: StateFlow<AiHostUiState> = _aiUiState.asStateFlow()
 
     private val waiterQueue = ArrayDeque<WaiterOrder>()
     private var waiterJob: Job? = null
@@ -591,6 +600,60 @@ class TeaShopViewModel(application: Application) : AndroidViewModel(application)
                 )
             }
         }
+    }
+
+    fun askAiCoHost(prompt: String) {
+        val trimmed = prompt.trim()
+        if (trimmed.isEmpty()) return
+        val state = _uiState.value
+        val seated = state.tables.sumOf { tbl -> tbl.seats.count { it != null } }
+        viewModelScope.launch {
+            aiAssistant.streamHostReply(
+                prompt = trimmed,
+                shopName = state.settings.shopName,
+                seatedCount = seated,
+                likesCount = state.currentLikes
+            ).collect { aiState ->
+                _aiUiState.value = aiState
+            }
+        }
+    }
+
+    fun serveWithAiOrder(viewerName: String, commentText: String) {
+        val cleanName = viewerName.trim().ifEmpty { "Guest" }
+        val cleanComment = commentText.trim()
+        if (cleanComment.isEmpty()) return
+
+        viewModelScope.launch {
+            _aiUiState.value = AiHostUiState.Loading
+            try {
+                val result = aiAssistant.interpretViewerOrder(cleanName, cleanComment)
+                seatOrUpdateCustomer(
+                    viewerName = cleanName,
+                    dish = result.dish,
+                    isVip = false,
+                    isFollow = false,
+                    speech = result.dish.burmeseName,
+                    actionText = "${result.dish.burmeseName} (AI)"
+                )
+                _aiUiState.value = AiHostUiState.Success(
+                    text = result.hostShoutout,
+                    matchedDish = result.dish
+                )
+            } catch (e: TimeoutCancellationException) {
+                Log.e("TeaShopViewModel", "AI smart order timed out", e)
+                _aiUiState.value = AiHostUiState.Error("Gemini timed out. Please try again.")
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e("TeaShopViewModel", "AI smart order failed", e)
+                _aiUiState.value = AiHostUiState.Error(e.localizedMessage ?: "AI request failed.")
+            }
+        }
+    }
+
+    fun resetAiState() {
+        _aiUiState.value = AiHostUiState.Idle
     }
 
     override fun onCleared() {

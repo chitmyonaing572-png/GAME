@@ -98,6 +98,7 @@ fun TeaShopStageScreen(
     onQuickFollow: () -> Unit,
     onQuickGift: () -> Unit,
     onQuickLikeBurst: () -> Unit,
+    onOpenAiSheet: () -> Unit,
     onOpenBridgeSheet: () -> Unit,
     onOpenSettingsSheet: () -> Unit,
     onOpenMenuDialog: () -> Unit,
@@ -167,6 +168,7 @@ fun TeaShopStageScreen(
                     connectionState = uiState.connectionState,
                     broadcastMode = uiState.broadcastMode,
                     onToggleBroadcastMode = onToggleBroadcastMode,
+                    onOpenAiSheet = onOpenAiSheet,
                     onOpenBridgeSheet = onOpenBridgeSheet,
                     onOpenSettingsSheet = onOpenSettingsSheet
                 )
@@ -270,6 +272,7 @@ private fun TopHeaderBar(
     connectionState: BridgeConnectionState,
     broadcastMode: Boolean,
     onToggleBroadcastMode: () -> Unit,
+    onOpenAiSheet: () -> Unit,
     onOpenBridgeSheet: () -> Unit,
     onOpenSettingsSheet: () -> Unit
 ) {
@@ -339,6 +342,23 @@ private fun TopHeaderBar(
             horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             if (!broadcastMode) {
+                IconButton(
+                    onClick = onOpenAiSheet,
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .size(38.dp)
+                        .clip(CircleShape)
+                        .background(SurfaceGlassDark)
+                        .testTag("ai_host_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.AutoAwesome,
+                        contentDescription = "AI Tea Shop Co-Host",
+                        tint = GoldenVip,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+
                 IconButton(
                     onClick = onOpenBridgeSheet,
                     modifier = Modifier

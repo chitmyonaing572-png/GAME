@@ -12,6 +12,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.ai.configureAppCheck
+import com.example.ui.AiCoHostSheet
 import com.example.ui.MenuKeywordsDialog
 import com.example.ui.ShopSettingsSheet
 import com.example.ui.TeaShopStageScreen
@@ -22,6 +24,8 @@ import com.example.ui.theme.TeaShopLiveTheme
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Configure Firebase App Check before setContent, ViewModels, or any Firebase operation.
+        configureAppCheck(this, intent)
         enableEdgeToEdge()
         // Keep screen awake while streaming on TikTok Live
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -30,7 +34,9 @@ class MainActivity : ComponentActivity() {
             TeaShopLiveTheme {
                 val viewModel: TeaShopViewModel = viewModel()
                 val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+                val aiUiState by viewModel.aiUiState.collectAsStateWithLifecycle()
 
+                var showAiSheet by remember { mutableStateOf(false) }
                 var showBridgeSheet by remember { mutableStateOf(false) }
                 var showSettingsSheet by remember { mutableStateOf(false) }
                 var showMenuDialog by remember { mutableStateOf(false) }
@@ -48,10 +54,21 @@ class MainActivity : ComponentActivity() {
                     onQuickFollow = viewModel::triggerQuickFollow,
                     onQuickGift = viewModel::triggerQuickGift,
                     onQuickLikeBurst = viewModel::triggerQuickLikeBurst,
+                    onOpenAiSheet = { showAiSheet = true },
                     onOpenBridgeSheet = { showBridgeSheet = true },
                     onOpenSettingsSheet = { showSettingsSheet = true },
                     onOpenMenuDialog = { showMenuDialog = true }
                 )
+
+                if (showAiSheet) {
+                    AiCoHostSheet(
+                        aiState = aiUiState,
+                        onAskHost = viewModel::askAiCoHost,
+                        onSmartOrder = viewModel::serveWithAiOrder,
+                        onClearState = viewModel::resetAiState,
+                        onDismiss = { showAiSheet = false }
+                    )
+                }
 
                 if (showBridgeSheet) {
                     TikTokBridgeSheet(
